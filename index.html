@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TikTok Live Rewards</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap');
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #0f172a;
+            color: white;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            width: 100vw;
+            height: 100dvh;
+        }
+
+        /* --- Main App Container --- */
+        #app-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- App Styles --- */
+
+        /* Neon Glow Effects */
+        .neon-text {
+            text-shadow: 0 0 10px rgba(255, 0, 80, 0.7), 0 0 20px rgba(255, 0, 80, 0.5);
+        }
+        
+        .neon-border {
+            box-shadow: 0 0 15px rgba(0, 242, 234, 0.5), inset 0 0 10px rgba(0, 242, 234, 0.2);
+        }
+
+        /* Wheel Styling */
+        .wheel-wrapper {
+            position: relative;
+            /* Responsive sizing: 90% of screen width, but cap it so it fits height-wise too */
+            width: 90vw; 
+            max-width: 380px; 
+            aspect-ratio: 1/1;
+            margin: 0 auto;
+            /* Ensure pointer can be positioned relative to this */
+            z-index: 10;
+        }
+
+        .wheel-container {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 6px solid #1e293b;
+            box-shadow: 0 0 30px rgba(0, 242, 234, 0.4);
+            overflow: hidden;
+            transition: transform 4s cubic-bezier(0.1, 0, 0.18, 1);
+            position: relative;
+            z-index: 1;
+        }
+
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            position: relative;
+            /* 8 Segments using Conic Gradient for perfect slices */
+            /* ROTATED START: from -22.5deg ensures the first slice is centered at the top */
+            background: conic-gradient(
+                from -22.5deg,
+                #ff0050 0deg 45deg,
+                #00f2ea 45deg 90deg,
+                #ff0050 90deg 135deg,
+                #00f2ea 135deg 180deg,
+                #ff0050 180deg 225deg,
+                #00f2ea 225deg 270deg,
+                #ff0050 270deg 315deg,
+                #00f2ea 315deg 360deg
+            );
+        }
+
+        /* Hub & Spoke Layout for Perfect Distribution */
+        .wheel-item-wrapper {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 20%; /* Relative width */
+            height: 50%; /* Half the wheel height (radius) */
+            margin-left: -10%; /* Center horizontally (width/2) */
+            transform-origin: bottom center; /* Pivot around the center of the wheel */
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            padding-top: 6%; /* Adjusted to push image slightly closer to rim for better visibility */
+        }
+        
+        .wheel-item-wrapper img {
+            width: 110%; /* Made slightly larger */
+            max-width: 55px; /* Cap size */
+            height: auto;
+            object-fit: contain;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        /* Center Cap */
+        .center-cap {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 18%;
+            height: 18%;
+            background: #fff;
+            border-radius: 50%;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            border: 4px solid #1e293b;
+        }
+
+        .center-cap i {
+            font-size: 24px;
+            color: black;
+        }
+
+        /* Pointer - NOW POSITIONED RELATIVE TO WHEEL WRAPPER */
+        .pointer {
+            position: absolute;
+            top: -20px; /* Overlaps the border by about 10-15px */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 60px;
+            z-index: 50; /* Ensure it sits on TOP of the wheel border */
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+            pointer-events: none; /* Let clicks pass through if needed */
+        }
+
+        /* Inventory Slots */
+        .slot {
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            position: relative;
+        }
+        .slot.filled {
+            background: linear-gradient(135deg, rgba(255, 0, 80, 0.2), rgba(0, 242, 234, 0.2));
+            border-color: #00f2ea;
+            box-shadow: 0 0 15px rgba(0, 242, 234, 0.4);
+        }
+
+        /* Flying Animation Class */
+        .flying-item {
+            position: absolute;
+            z-index: 100;
+            pointer-events: none;
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+            width: 50px;
+            height: 50px;
+        }
+
+        /* Modal & Animations */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-5deg); }
+            75% { transform: rotate(5deg); }
+        }
+        .shake-chest {
+            animation: shake 0.5s infinite;
+        }
+
+        /* Confetti Canvas */
+        #confetti-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        
+        /* Glassmorphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tiktok-btn {
+            background: linear-gradient(90deg, #00f2ea, #ff0050);
+            background-size: 200% 200%;
+            animation: gradientMove 3s ease infinite;
+        }
+        
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Hide scrollbar */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main UI Container (Full Screen) -->
+    <div id="app-container">
+        
+        <!-- Background Elements -->
+        <div class="absolute inset-0 z-0 opacity-40 pointer-events-none">
+            <div class="absolute top-[-10%] left-[-10%] w-[80%] h-[40%] bg-[#ff0050] rounded-full blur-[100px] opacity-30"></div>
+            <div class="absolute bottom-[-10%] right-[-10%] w-[80%] h-[40%] bg-[#00f2ea] rounded-full blur-[100px] opacity-30"></div>
+        </div>
+
+        <!-- Content Wrapper -->
+        <div class="relative z-10 w-full h-full flex flex-col p-4 pt-6 box-border">
+            
+            <!-- Header / Live Status -->
+            <div class="flex justify-between items-center mb-4 shrink-0">
+                <div class="glass px-3 py-1.5 rounded-full flex items-center space-x-2">
+                    <div class="w-8 h-8 rounded-full overflow-hidden border border-white/50">
+                        <img src="https://ui-avatars.com/api/?name=TikTok+Live&background=random" alt="Host" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex flex-col leading-none">
+                        <span class="text-xs font-bold text-white">Mystery Host</span>
+                        <span class="text-[10px] text-gray-300">12.5k Viewers</span>
+                    </div>
+                    <div class="bg-[#ff0050] text-white text-[10px] px-2 py-0.5 rounded ml-2 font-bold animate-pulse">LIVE</div>
+                </div>
+                <div class="flex space-x-3">
+                    <button class="glass w-8 h-8 rounded-full flex items-center justify-center text-white"><i class="fas fa-share text-sm"></i></button>
+                    <button class="glass w-8 h-8 rounded-full flex items-center justify-center text-white"><i class="fas fa-times text-sm"></i></button>
+                </div>
+            </div>
+
+            <!-- Inventory Slots -->
+            <div class="flex justify-center space-x-3 mb-4 shrink-0">
+                <div id="slot-1" class="slot w-16 h-16 rounded-xl flex items-center justify-center relative overflow-hidden"></div>
+                <div id="slot-2" class="slot w-16 h-16 rounded-xl flex items-center justify-center relative overflow-hidden"></div>
+                <div id="slot-3" class="slot w-16 h-16 rounded-xl flex items-center justify-center relative overflow-hidden"></div>
+            </div>
+
+            <!-- Wheel Section -->
+            <div class="flex-grow flex flex-col items-center justify-center relative my-2 min-h-0">
+                
+                <!-- The Wheel Wrapper (Now contains pointer) -->
+                <div class="wheel-wrapper">
+                    <!-- Pointer Arrow (Inside wrapper for correct relative positioning) -->
+                    <div class="pointer text-white">
+                        <svg viewBox="0 0 24 24" fill="currentColor" class="w-full h-full filter drop-shadow-lg text-white">
+                            <path d="M12 21L3 5h18l-9 16z" />
+                        </svg>
+                    </div>
+
+                    <div class="wheel-container" id="wheel-container">
+                        <div class="wheel" id="wheel">
+                            <!-- Segments generated by JS -->
+                        </div>
+                    </div>
+                    <!-- Center Cap (Outside container so it doesn't rotate) -->
+                    <div class="center-cap">
+                        <i class="fab fa-tiktok"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="w-full mt-auto mb-4 flex flex-col items-center space-y-4 h-24 justify-center z-20 shrink-0">
+                <button id="spin-btn" class="tiktok-btn text-white font-black text-xl py-4 px-10 rounded-full shadow-lg transform transition active:scale-95 hover:scale-105 uppercase tracking-wider neon-text border-4 border-white/20 w-full max-w-[280px]">
+                    Spin Wheel
+                </button>
+                
+                <button id="Collect-btn" class="hidden bg-[#00f2ea] hover:bg-[#00d6cf] text-black font-black text-xl py-4 px-10 rounded-full shadow-lg transform transition active:scale-95 animate-bounce uppercase tracking-wider border-4 border-white/50 w-full max-w-[280px]">
+                    Pick Up
+                </button>
+
+                <p id="status-text" class="text-sm font-medium text-gray-400 mt-2">Spin to Collect 3 gifts!</p>
+            </div>
+
+            <!-- Bottom Nav Simulation -->
+            <div class="glass w-full py-3 px-6 rounded-2xl flex justify-between items-center text-2xl text-gray-400 mt-2 shrink-0">
+                <i class="fas fa-home text-white"></i>
+                <i class="fas fa-user-friends"></i>
+                <div class="w-10 h-8 bg-white/20 rounded-lg flex items-center justify-center text-white"><i class="fas fa-plus text-sm"></i></div>
+                <i class="fas fa-comment-dots"></i>
+                <i class="fas fa-user"></i>
+            </div>
+        </div>
+
+        <!-- MODAL: Enter Username -->
+        <div id="username-modal" class="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
+            <div class="bg-[#1e293b] w-[85%] p-6 rounded-3xl border border-white/10 shadow-2xl transform scale-95 transition-transform duration-300" id="modal-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-xl font-bold text-white">Collect Rewards</h2>
+                    <button id="close-modal" class="text-gray-400 hover:text-white"><i class="fas fa-times"></i></button>
+                </div>
+                
+                <div class="text-center mb-6">
+                    <img src="https://i.ibb.co/0pX8qKCJ/chestclosed.png" class="w-28 mx-auto mb-4 animate-bounce" alt="Chest">
+                    <p class="text-gray-300 text-xs">Enter your TikTok username to receive your gifts!</p>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1 ml-2">TikTok Username</label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 font-bold">@</span>
+                            <input type="text" id="username-input" class="w-full bg-slate-900 text-white font-bold pl-8 pr-4 py-4 rounded-xl border border-white/10 focus:border-[#00f2ea] focus:outline-none focus:ring-1 focus:ring-[#00f2ea] transition-all" placeholder="username">
+                        </div>
+                    </div>
+                    <button id="submit-username" class="w-full tiktok-btn text-white font-bold py-4 rounded-xl shadow-lg active:scale-95 transition-transform text-lg">
+                        Collect
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: Chest Reveal -->
+        <div id="chest-modal" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/90 hidden">
+            <h2 class="text-3xl font-black text-white mb-8 neon-text animate-pulse">TAP TO OPEN!</h2>
+            
+            <div class="relative w-56 h-56 cursor-pointer transition-transform duration-100 active:scale-95" id="chest-trigger">
+                <!-- Closed Chest -->
+                <img id="chest-closed-img" src="https://i.ibb.co/0pX8qKCJ/chestclosed.png" class="absolute inset-0 w-full h-full object-contain z-10" alt="Closed Chest">
+                <!-- Opened Chest (Hidden initially) -->
+                <img id="chest-opened-img" src="https://i.ibb.co/LDfdPvzL/chestopened.png" class="absolute inset-0 w-full h-full object-contain z-20 hidden scale-110" alt="Opened Chest">
+                
+                <!-- Glow behind chest -->
+                <div class="absolute inset-0 bg-[#ff0050] blur-[60px] opacity-40 rounded-full z-0"></div>
+            </div>
+
+            <div id="congrats-text" class="hidden mt-8 text-center animate-pop px-4">
+                <h1 class="text-3xl font-black text-[#00f2ea] mb-2 neon-text">CONGRATULATIONS!</h1>
+                <p class="text-white text-lg truncate max-w-[250px] mx-auto" id="winner-name">@username</p>
+                <p class="text-gray-400 text-sm mt-2">Gifts sent to your inbox.</p>
+            </div>
+        </div>
+
+        <canvas id="confetti-canvas"></canvas>
+    </div>
+
+    <script>
+        // --- Asset Configuration ---
+        const items = [
+            { id: 1, img: "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/968820bc85e274713c795a6aef3f7c67~tplv-obj.webp" },
+            { id: 2, img: "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/6c2ab2da19249ea570a2ece5e3377f04~tplv-obj.webp" },
+            { id: 3, img: "https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/9325524bd9ca181bd8e76eb99b44c042.png~tplv-obj.webp" },
+            { id: 4, img: "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp" },
+            { id: 5, img: "https://i.ibb.co/S42SJwyH/TTcoin.png" }, // Coin
+            { id: 6, img: "https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/4e7ad6bdf0a1d860c538f38026d4e812~tplv-obj.webp" },
+            { id: 7, img: "https://cdn2.dps.vc/iblock/232/232e2afc8e6c022c5c78df18cf196663/f2ba6300ef54121763648a60d465eef5.png" },
+            { id: 8, img: "https://i.ibb.co/9HZkHp6M/TTcard.png" }  // Card
+        ];
+
+        // --- Game State ---
+        let currentRotation = 0;
+        let collectedCount = 0;
+        const maxItems = 3;
+        let isSpinning = false;
+        
+        // 360 / 8 = 45 degrees per segment
+        const segmentAngle = 360 / items.length;
+
+        // --- DOM Elements ---
+        const wheel = document.getElementById('wheel');
+        const wheelContainer = document.getElementById('wheel-container');
+        const spinBtn = document.getElementById('spin-btn');
+        const CollectBtn = document.getElementById('Collect-btn');
+        const statusText = document.getElementById('status-text');
+        const slots = [
+            document.getElementById('slot-1'),
+            document.getElementById('slot-2'),
+            document.getElementById('slot-3')
+        ];
+        const appContainer = document.getElementById('app-container');
+        
+        // Modals
+        const usernameModal = document.getElementById('username-modal');
+        const modalContent = document.getElementById('modal-content');
+        const usernameInput = document.getElementById('username-input');
+        const submitBtn = document.getElementById('submit-username');
+        const closeModalBtn = document.getElementById('close-modal');
+        const chestModal = document.getElementById('chest-modal');
+        const chestTrigger = document.getElementById('chest-trigger');
+        const chestClosed = document.getElementById('chest-closed-img');
+        const chestOpened = document.getElementById('chest-opened-img');
+        const congratsText = document.getElementById('congrats-text');
+        const winnerNameDisplay = document.getElementById('winner-name');
+
+        // --- Initialization ---
+        function initWheel() {
+            items.forEach((item, index) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'wheel-item-wrapper';
+                
+                // Calculate rotation:
+                // FIX: With the gradient offset by -22.5deg, the first segment is centered at 0deg.
+                // So Item 0 should be at 0deg, Item 1 at 45deg, etc.
+                const rotation = index * segmentAngle;
+                
+                wrapper.style.transform = `rotate(${rotation}deg)`;
+                
+                wrapper.innerHTML = `<img src="${item.img}" alt="Gift">`;
+                
+                wheel.appendChild(wrapper);
+            });
+        }
+        initWheel();
+
+        // --- Logic ---
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning || collectedCount >= maxItems) return;
+            
+            isSpinning = true;
+            spinBtn.disabled = true;
+            spinBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            statusText.textContent = "Spinning...";
+
+            // Random spins (5 to 10 full rotations) + random offset
+            const spins = 5 + Math.random() * 5;
+            
+            // Calculate a random landing angle. 
+            // The pointer is at the TOP (0 degrees visually).
+            // To make a specific item land at top, we need to handle rotation math carefully.
+            // But for this game, random stop is fine, we just need to detect WHAT stopped there.
+            const randomOffset = Math.random() * 360;
+            const totalDegrees = spins * 360 + randomOffset;
+            
+            currentRotation += totalDegrees;
+            
+            // Apply Transform to the CONTAINER
+            wheelContainer.style.transform = `rotate(-${currentRotation}deg)`; // Negative for clockwise visual
+
+            setTimeout(() => {
+                handleSpinEnd(currentRotation);
+            }, 4000); // Matches CSS transition duration
+        });
+
+        function handleSpinEnd(finalRotation) {
+            isSpinning = false;
+            
+            // Normalize rotation to 0-360
+            const normalizedRotation = finalRotation % 360;
+            
+            // Determining the winner:
+            // Pointer is at TOP (0 degrees).
+            // Wheel rotated COUNTER-CLOCKWISE by `normalizedRotation`.
+            // So the angle at the top is `normalizedRotation`.
+            
+            // We need to find which segment covers this angle.
+            // Segment 0 covers 0-45. Center 22.5.
+            // Segment 1 covers 45-90. Center 67.5.
+            // ...
+            
+            // Formula: Math.floor(angle / 45) -> Index
+            let winningIndex = Math.floor(normalizedRotation / segmentAngle);
+            
+            // Handle edge case if rotation is exactly 360/0
+            if (winningIndex >= items.length) winningIndex = 0;
+            
+            const wonItem = items[winningIndex];
+
+            // Trigger Fly Animation
+            animateFlyToSlot(wonItem);
+        }
+
+        function animateFlyToSlot(item) {
+            // 1. Create a clone of the winning item at the center of the wheel
+            const flyer = document.createElement('img');
+            flyer.src = item.img;
+            flyer.classList.add('flying-item');
+            
+            // Start position (Center of wheel relative to app-container)
+            // We use the center-cap as reference
+            const centerCap = document.querySelector('.center-cap');
+            const capRect = centerCap.getBoundingClientRect();
+            const containerRect = appContainer.getBoundingClientRect();
+            
+            // Calculate relative position inside the phone screen
+            const startX = capRect.left - containerRect.left + (capRect.width / 2) - 25; // 25 is half of flyer width (50px)
+            const startY = capRect.top - containerRect.top + (capRect.height / 2) - 25;
+            
+            flyer.style.left = `${startX}px`;
+            flyer.style.top = `${startY}px`;
+            
+            appContainer.appendChild(flyer);
+
+            // 2. Determine target slot
+            const targetSlot = slots[collectedCount];
+            const slotRect = targetSlot.getBoundingClientRect();
+
+            // Force reflow
+            flyer.offsetHeight;
+
+            // 3. Move to slot (Relative calculation)
+            const targetX = slotRect.left - containerRect.left + (slotRect.width / 2) - 25;
+            const targetY = slotRect.top - containerRect.top + (slotRect.height / 2) - 25;
+
+            flyer.style.transform = `translate(${targetX - startX}px, ${targetY - startY}px) scale(0.8)`;
+
+            // 4. On Arrival
+            setTimeout(() => {
+                flyer.remove();
+                
+                // Update Slot
+                targetSlot.innerHTML = `<img src="${item.img}" class="w-10 h-10 object-contain animate-pop">`;
+                targetSlot.classList.add('filled');
+                
+                collectedCount++;
+                
+                if (collectedCount < maxItems) {
+                    spinBtn.disabled = false;
+                    spinBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    statusText.textContent = `Collect ${maxItems - collectedCount} more!`;
+                } else {
+                    enableCollect();
+                }
+            }, 800);
+        }
+
+        function enableCollect() {
+            spinBtn.classList.add('hidden');
+            CollectBtn.classList.remove('hidden');
+            statusText.textContent = "All gifts Collected!";
+            statusText.classList.add('text-[#00f2ea]', 'font-bold');
+        }
+
+        // --- Interaction Flow ---
+
+        CollectBtn.addEventListener('click', () => {
+            usernameModal.classList.remove('hidden');
+            // Trigger fade in
+            setTimeout(() => {
+                usernameModal.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95');
+                modalContent.classList.add('scale-100');
+            }, 10);
+        });
+
+        closeModalBtn.addEventListener('click', () => {
+             usernameModal.classList.add('opacity-0');
+             setTimeout(() => {
+                usernameModal.classList.add('hidden');
+            }, 300);
+        });
+
+        submitBtn.addEventListener('click', () => {
+            const user = usernameInput.value;
+            if (!user) {
+                usernameInput.classList.add('ring-2', 'ring-red-500');
+                return;
+            }
+            
+            winnerNameDisplay.textContent = user.startsWith('@') ? user : '@' + user;
+            
+            // Close username modal
+            usernameModal.classList.add('opacity-0');
+            setTimeout(() => {
+                usernameModal.classList.add('hidden');
+                
+                // Open Chest Modal
+                chestModal.classList.remove('hidden');
+                chestClosed.classList.add('shake-chest'); // Induce shaking
+            }, 300);
+        });
+
+        chestTrigger.addEventListener('click', () => {
+            if (chestOpened.classList.contains('hidden')) {
+                // Open the chest
+                chestClosed.classList.add('hidden');
+                chestOpened.classList.remove('hidden');
+                
+                // Stop shaking
+                chestClosed.classList.remove('shake-chest');
+                
+                // Show text
+                congratsText.classList.remove('hidden');
+                
+                // Fire Confetti
+                startConfetti();
+            }
+        });
+
+
+        // --- Simple Confetti Implementation ---
+        const canvas = document.getElementById("confetti-canvas");
+        const ctx = canvas.getContext("2d");
+        
+        function resizeCanvas() {
+            // For full screen mobile app, canvas should match app container
+            const rect = appContainer.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        // Call initially
+        setTimeout(resizeCanvas, 100);
+
+        let confetti = [];
+        const confettiCount = 100;
+        const gravity = 0.5;
+        const terminalVelocity = 5;
+        const drag = 0.075;
+        const colors = [
+        { front: '#ff0050', back: '#b30038' },
+        { front: '#00f2ea', back: '#00a39e' },
+        { front: '#ffffff', back: '#cccccc' }
+        ];
+
+        randomRange = (min, max) => Math.random() * (max - min) + min;
+
+        initConfetti = () => {
+            confetti = [];
+            for (let i = 0; i < confettiCount; i++) {
+                confetti.push({
+                color: colors[Math.floor(randomRange(0, colors.length))],
+                dimensions: { x: randomRange(6, 12), y: randomRange(6, 12) },
+                position: { x: randomRange(0, canvas.width), y: canvas.height - 1 },
+                rotation: randomRange(0, 2 * Math.PI),
+                scale: { x: 1, y: 1 },
+                velocity: { x: randomRange(-15, 15), y: randomRange(0, -35) }
+                });
+            }
+        };
+
+        renderConfetti = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            confetti.forEach((confetto, index) => {
+                const width = confetto.dimensions.x * confetto.scale.x;
+                const height = confetto.dimensions.y * confetto.scale.y;
+
+                ctx.translate(confetto.position.x, confetto.position.y);
+                ctx.rotate(confetto.rotation);
+
+                confetto.velocity.x -= confetto.velocity.x * drag;
+                confetto.velocity.y = Math.min(confetto.velocity.y + gravity, terminalVelocity);
+                confetto.velocity.x += Math.random() > 0.5 ? Math.random() : -Math.random();
+
+                confetto.position.x += confetto.velocity.x;
+                confetto.position.y += confetto.velocity.y;
+
+                if (confetto.position.y >= canvas.height) confetti.splice(index, 1);
+
+                if (confetto.position.x > canvas.width) confetto.position.x = 0;
+                if (confetto.position.x < 0) confetto.position.x = canvas.width;
+
+                confetto.scale.y = Math.cos(confetto.position.y * 0.1);
+                ctx.fillStyle = confetto.scale.y > 0 ? confetto.color.front : confetto.color.back;
+
+                ctx.fillRect(-width / 2, -height / 2, width, height);
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+            });
+
+            if (confetti.length > 0) window.requestAnimationFrame(renderConfetti);
+        };
+
+        function startConfetti() {
+            resizeCanvas(); // Ensure size is correct right before starting
+            initConfetti();
+            renderConfetti();
+        }
+    </script>
+</body>
+</html>
